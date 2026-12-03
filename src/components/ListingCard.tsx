@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Heart, MapPin, Users, Wifi, Car, Shield, Eye, MessageCircle, Share2, CheckCircle, Coffee, BookOpen, Utensils, Dumbbell, Tv, Snowflake, Sun, Moon, GraduationCap, Bed, Home, Building2, Bus, Bike, Trees, Leaf, Zap, Droplets } from 'lucide-react';
 
@@ -20,6 +21,7 @@ interface ListingCardProps {
 }
 
 const ListingCard: React.FC<ListingCardProps> = ({ listing, onSelect, user }) => {
+  const navigate = useNavigate();
   const { toggleLike, isLiked } = useLikes();
 
   const formatPrice = (price: number) => {
@@ -52,7 +54,7 @@ const ListingCard: React.FC<ListingCardProps> = ({ listing, onSelect, user }) =>
 
   const handleMessage = (e: React.MouseEvent) => {
     e.stopPropagation();
-    // Message functionality
+    navigate('/messages');
   };
 
   const getAmenityIcon = (amenityName: string) => {

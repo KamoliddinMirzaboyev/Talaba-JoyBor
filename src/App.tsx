@@ -35,14 +35,14 @@ export const setGlobalSelectedListing = (listing: Listing | null) => {
     // Save to sessionStorage
     try {
       sessionStorage.setItem(SELECTED_LISTING_KEY, JSON.stringify(listing));
-    } catch (error) {
+    } catch {
       // Ignore error
     }
   } else {
     // Clear from sessionStorage
     try {
       sessionStorage.removeItem(SELECTED_LISTING_KEY);
-    } catch (error) {
+    } catch {
       // Ignore error
     }
   }
@@ -54,7 +54,7 @@ export const getGlobalSelectedListing = (): Listing | null => {
     if (stored) {
       return JSON.parse(stored) as Listing;
     }
-  } catch (error) {
+  } catch {
     // Ignore error
   }
   return null;
@@ -63,7 +63,7 @@ export const getGlobalSelectedListing = (): Listing | null => {
 export const clearGlobalSelectedListing = () => {
   try {
     sessionStorage.removeItem(SELECTED_LISTING_KEY);
-  } catch (error) {
+  } catch {
     // Ignore error
   }
 };

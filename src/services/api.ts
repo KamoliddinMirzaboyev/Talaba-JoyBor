@@ -2,16 +2,17 @@ import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { Application, StudentDashboard } from '../types';
 import { sessionStore } from './sessionStore';
 
-// API base URL — production JoyBor Django API
-export const API_ORIGIN = 'https://joyborv1.pythonanywhere.com';
-export const API_BASE_URL = 'https://joyborv1.pythonanywhere.com/api';
+// API base URL — env orqali yoki dev/prod avtomatik
+const defaultOrigin = import.meta.env.DEV ? 'http://localhost:8000' : 'https://api.joy-bor.uz';
+export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || defaultOrigin).replace(/\/+$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || `${API_ORIGIN}/api`).replace(/\/+$/, '');
 export const apiUrl = (path: string) => `${API_BASE_URL}/${path.replace(/^\/+/, '')}`;
 
 /** API ba'zan http media URL qaytaradi */
 export function mediaUrl(url?: string | null): string {
   if (!url) return '';
   if (url.startsWith('//')) return `https:${url}`;
-  if (url.startsWith('http://joyborv1.pythonanywhere.com')) {
+  if (url.startsWith('http://api.joy-bor.uz') || url.startsWith('http://joyborv1.pythonanywhere.com')) {
     return url.replace('http://', 'https://');
   }
   if (url.startsWith('/')) return `${API_ORIGIN}${url}`;
@@ -269,9 +270,18 @@ export const authAPI = {
     return Array.isArray(results) && results.length > 0 ? results[0] : null;
   },
 
-  // Update user profile
-  updateProfile: async (data: Partial<UserProfile>): Promise<UserProfile> => {
-    const response = await api.put('/me/', data);
+  // Update user profile (JSON yoki rasm bilan FormData)
+  updateProfile: async (data: Partial<UserProfile> | FormData): Promise<UserProfile> => {
+    const response = await api.patch('/me/', data);
+    return response.data;
+  },
+
+  changePassword: async (data: {
+    old_password?: string;
+    new_password: string;
+    confirm_password?: string;
+  }): Promise<{ message?: string }> => {
+    const response = await api.post('/change-password/', data);
     return response.data;
   },
 
@@ -280,25 +290,56 @@ export const authAPI = {
     sessionStore.clear();
   },
 
-  // Get provinces/cities list
+  // Get provinces/cities list (all pages)
   getProvinces: async (): Promise<{ id: number; name: string }[]> => {
-    const response = await api.get('/provinces/');
-    // API returns { count, next, previous, results }
-    return response.data.results || response.data;
+    const all: { id: number; name: string }[] = [];
+    let page = 1;
+    while (page <= 20) {
+      const response = await api.get(`/provinces/?page=${page}`);
+      const payload = response.data;
+      if (Array.isArray(payload)) return payload;
+      const batch = Array.isArray(payload?.results) ? payload.results : [];
+      all.push(...batch);
+      if (!payload?.next || batch.length === 0) break;
+      page += 1;
+    }
+    return all;
   },
 
-  // Get districts by province ID
+  // Get districts by province ID (all pages)
   getDistricts: async (provinceId: number): Promise<{ id: number; name: string; province: number; province_name?: string }[]> => {
-    const response = await api.get(`/districts/?province=${provinceId}`);
-    // API returns { count, next, previous, results }
-    return response.data.results || response.data;
+    const all: { id: number; name: string; province: number; province_name?: string }[] = [];
+    let page = 1;
+    while (page <= 20) {
+      const response = await api.get(`/districts/?province=${provinceId}&page=${page}`);
+      const payload = response.data;
+      if (Array.isArray(payload)) return payload;
+      const batch = Array.isArray(payload?.results) ? payload.results : [];
+      all.push(...batch);
+      if (!payload?.next || batch.length === 0) break;
+      page += 1;
+    }
+    return all;
   },
 
-  // Get dormitories list
+  // Get dormitories list (all pages aggregated)
   getDormitories: async (): Promise<{ count: number; next: string | null; previous: string | null; results: unknown[] }> => {
-    const response = await api.get('/dormitories/');
-    // API returns { count, next, previous, results }
-    return response.data;
+    const all: unknown[] = [];
+    let page = 1;
+    let total = 0;
+    while (page <= 20) {
+      const response = await api.get(`/dormitories/?page=${page}`);
+      const payload = response.data;
+      if (Array.isArray(payload)) {
+        return { count: payload.length, next: null, previous: null, results: payload };
+      }
+      const batch = Array.isArray(payload?.results) ? payload.results : [];
+      total = typeof payload?.count === 'number' ? payload.count : all.length + batch.length;
+      all.push(...batch);
+      if (!payload?.next || batch.length === 0) break;
+      page += 1;
+    }
+    return { count: total, next: null, previous: null, results: all };
   },
 
   // Get apartments list
@@ -333,9 +374,8 @@ export const authAPI = {
     passport_image_first?: File | null;
     passport_image_second?: File | null;
   }): Promise<unknown> => {
-    try {
-      // Create FormData for file uploads
-      const formData = new FormData();
+    // Create FormData for file uploads
+    const formData = new FormData();
       
       // API swagger: majburiy formData = gender, name, dormitory
       // user JWT dan bog'lanadi; yuborilsa ham xato bermasligi uchun saqlanadi
@@ -430,15 +470,12 @@ export const authAPI = {
       });
       
       return response.data;
-    } catch (error: unknown) {
-      throw error;
-    }
   },
 
   // Get user applications
   getApplications: async (): Promise<Application[]> => {
     try {
-      const response = await api.get('/student/application/');
+      const response = await api.get('/applications/');
       const payload = response.data;
       if (Array.isArray(payload)) return payload;
       if (payload && Array.isArray(payload.results)) return payload.results;
@@ -446,7 +483,6 @@ export const authAPI = {
       return [];
     } catch (error: unknown) {
       const status = (error as { response?: { status?: number } })?.response?.status;
-      // Backend ariza yo'qida 404 + "Sizning arizangiz topilmadi" qaytaradi
       if (status === 404) return [];
       throw error;
     }
@@ -454,12 +490,8 @@ export const authAPI = {
 
   // Get student dashboard data
   getStudentDashboard: async (): Promise<StudentDashboard> => {
-    try {
-      const response = await api.get('/student/dashboard/');
-      return response.data;
-    } catch (error: unknown) {
-      throw error;
-    }
+    const response = await api.get('/student/dashboard/');
+    return response.data;
   },
 
   // Get universities list
@@ -495,20 +527,23 @@ export const authAPI = {
     };
   },
 
-  // Get notifications
-  getNotifications: async (): Promise<Notification[]> => {
+  // Get notifications (paginated)
+  getNotifications: async (page = 1, pageSize = 50): Promise<Notification[]> => {
     try {
-      const response = await api.get('/notifications/');
-      // DRF typically returns { count, next, previous, results } or just an array
+      const response = await api.get(`/notifications/?page=${page}&page_size=${pageSize}`);
       return response.data.results || response.data || [];
-    } catch (error: unknown) {
+    } catch {
       return [];
     }
   },
 
   // Mark notification as read
-  markNotificationAsRead: async (notificationId: number): Promise<unknown> => {
-    const response = await api.post('/notifications/mark-read/', { id: notificationId });
+  markNotificationAsRead: async (notificationId: number, type: string = 'user'): Promise<unknown> => {
+    const normalizedType = type === 'application' ? 'application' : 'user';
+    const response = await api.post('/notifications/mark-read/', {
+      id: notificationId,
+      type: normalizedType,
+    });
     return response.data;
   },
 
@@ -518,7 +553,7 @@ export const authAPI = {
     return response.data;
   },
 
-  getUnreadCount: async (): Promise<{ count?: number; unread?: number } | number> => {
+  getUnreadCount: async (): Promise<{ unread_count?: number; count?: number; unread?: number } | number> => {
     const response = await api.get('/notifications/unread-count/');
     return response.data;
   },

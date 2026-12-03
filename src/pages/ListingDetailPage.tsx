@@ -187,12 +187,12 @@ const ListingDetailPage: React.FC = () => {
             }
           );
 
-          const foundListing = allListings.find((l) => l.id === id);
+          const foundListing = allListings.find((l) => l.id === id || l.id === `dorm-${id}`);
           if (foundListing) {
             setListing(foundListing);
             setGlobalSelectedListing(foundListing);
           }
-        } catch (error) {
+        } catch {
           // Handle error silently
         } finally {
           setLoading(false);

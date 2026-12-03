@@ -8,7 +8,7 @@ import { useNotifications } from '../contexts/NotificationContext';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
-import { authAPI } from '../services/api';
+import { authAPI, mediaUrl } from '../services/api';
 import { formatTime } from "../utils/format";
 
 // Backend xom (raw) bildirishnoma javobi - maydon nomlari kelishmasligi mumkin
@@ -38,7 +38,7 @@ const NotificationsPage: React.FC = () => {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
-  const [filter, setFilter] = useState<'all' | 'unread' | 'application' | 'message' | 'system'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'application' | 'user'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -57,18 +57,18 @@ const NotificationsPage: React.FC = () => {
         setLoadingMore(true);
       }
 
-      const apiNotifications = await authAPI.getNotifications();
+      const apiNotifications = await authAPI.getNotifications(pageNum, 50);
       
       // Transform API data to our Notification type if needed
       const transformed: Notification[] = (apiNotifications as unknown as RawApiNotification[]).map((n) => ({
         id: n.id,
-        title: n.title || 'Bildirishnoma',
+        title: n.title || (n.type === 'application' ? 'Ariza bildirishnomasi' : 'Bildirishnoma'),
         message: n.message || n.text || n.content || '',
-        type: (n.type || 'system') as Notification['type'],
+        type: (n.type || 'user') as Notification['type'],
         timestamp: n.created_at || n.timestamp || new Date().toISOString(),
         read: n.read || n.is_read || false,
         actionUrl: n.action_url || n.url || '',
-        image: n.image || undefined,
+        image: n.image ? mediaUrl(n.image) : undefined,
         priority: (n.priority || 'medium') as Notification['priority']
       }));
 
@@ -78,15 +78,14 @@ const NotificationsPage: React.FC = () => {
         setNotifications(transformed);
       }
 
-      // API typically handles pagination, but for now we'll assume it returns all or handle it simply
-      setHasMore(false); // Update this if API supports pagination
+      setHasMore(transformed.length >= 50);
       
       if (pageNum === 1) {
         setLoading(false);
       } else {
         setLoadingMore(false);
       }
-    } catch (error) {
+    } catch {
       // Handle error silently
       setLoading(false);
       setLoadingMore(false);
@@ -128,7 +127,7 @@ const NotificationsPage: React.FC = () => {
     const query = (searchQuery || '').toLowerCase();
 
     const matchesSearch = title.includes(query) || message.includes(query);
-    const notifType = (notification.type || 'system') as 'application' | 'message' | 'system' | 'reminder';
+    const notifType = (notification.type || 'user') as string;
     const matchesFilter = filter === 'all' ||
       (filter === 'unread' && !notification.read) ||
       notifType === filter;
@@ -166,17 +165,17 @@ const NotificationsPage: React.FC = () => {
 
 
 
-  const handleMarkAsRead = async (notificationId: number) => {
+  const handleMarkAsRead = async (notificationId: number, type: string = 'user') => {
     try {
-      await authAPI.markNotificationAsRead(notificationId);
+      await authAPI.markNotificationAsRead(notificationId, type);
       
       setNotifications(prev => prev.map(notif =>
-        notif.id === notificationId ? { ...notif, read: true } : notif
+        notif.id === notificationId && notif.type === type ? { ...notif, read: true } : notif
       ));
 
       // Refresh unread count in header
       refreshUnreadCount();
-    } catch (error) {
+    } catch {
       // Handle error silently
     }
   };
@@ -186,7 +185,7 @@ const NotificationsPage: React.FC = () => {
       await authAPI.markAllNotificationsAsRead();
       setNotifications(prev => prev.map(notif => ({ ...notif, read: true })));
       refreshUnreadCount();
-    } catch (error) {
+    } catch {
       // Handle error silently
     }
   };
@@ -194,19 +193,19 @@ const NotificationsPage: React.FC = () => {
   const handleNotificationClick = (notification: Notification) => {
     // If notification has image or is long, go to detail page
     if (notification.image || notification.message.length > 200) {
-      navigate(`/notification/${notification.id}`);
+      navigate(`/notification/${notification.id}?type=${encodeURIComponent(notification.type)}`);
       return;
     }
 
     if (!notification.read) {
-      handleMarkAsRead(notification.id);
+      handleMarkAsRead(notification.id, notification.type);
     }
 
     // Navigate based on actionUrl
     if (notification.actionUrl) {
       try {
         navigate(notification.actionUrl);
-      } catch (error) {
+      } catch {
         // Handle error silently
       }
     }
@@ -258,15 +257,13 @@ const NotificationsPage: React.FC = () => {
           </div>
           <select
             value={filter}
-            onChange={(e) => setFilter(e.target.value as 'all' | 'unread' | 'application' | 'message' | 'system')}
+            onChange={(e) => setFilter(e.target.value as 'all' | 'unread' | 'application' | 'user')}
             className="w-[7.25rem] shrink-0 px-2 py-2 text-xs border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-800 dark:text-surface-200 rounded-xl focus:ring-2 focus:ring-brand-500/40"
           >
             <option value="all">Barchasi</option>
             <option value="unread">O'qilmagan</option>
             <option value="application">Ariza</option>
-            <option value="message">Xabar</option>
-            <option value="system">Tizim</option>
-            <option value="reminder">Eslatma</option>
+            <option value="user">Bildirishnoma</option>
           </select>
         </div>
 

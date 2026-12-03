@@ -6,6 +6,7 @@ export interface User {
   name?: string;
   email: string;
   phone: string;
+  role?: string;
   university?: string;
   student_id?: string;
   studentId?: string;
@@ -185,7 +186,7 @@ export interface Application {
   dormitory_name?: string;
   province_name?: string;
   district_name?: string;
-  dormitory?: {
+  dormitory?: number | {
     id: number;
     name: string;
     address?: string;
@@ -286,7 +287,7 @@ export interface Notification {
   id: number;
   title: string;
   message: string;
-  type: 'application' | 'message' | 'system' | 'reminder';
+  type: 'user' | 'application' | 'message' | 'system' | 'reminder';
   timestamp: string;
   read: boolean;
   is_read?: boolean;

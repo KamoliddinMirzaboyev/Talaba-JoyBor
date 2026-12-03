@@ -140,7 +140,7 @@ const DormitoriesPage: React.FC<DormitoriesPageProps> = ({ onListingSelect, onAp
       : [];
 
     return {
-      id: dormitory.id.toString(),
+      id: `dorm-${dormitory.id}`,
       title: dormitory.name,
       type: 'dormitory',
       price: dormitory.month_price,

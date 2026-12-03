@@ -45,6 +45,7 @@ const DashboardPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [studentDashboard, setStudentDashboard] = useState<StudentDashboard | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<Array<{ status?: string }>>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -57,16 +58,22 @@ const DashboardPage: React.FC = () => {
 
     const fetchDashboardData = async () => {
       setLoading(true);
-      const [dashResult, appsResult, complaintsResult] = await Promise.allSettled([
+      const [dashResult, appsResult, complaintsResult, attResult] = await Promise.allSettled([
         authAPI.getStudentDashboard(),
         authAPI.getApplications(),
         authAPI.getMyComplaints(),
+        authAPI.getStudentAttendance(),
       ]);
       if (cancelled) return;
 
       setStudentDashboard(dashResult.status === 'fulfilled' ? dashResult.value : null);
       setApplications(appsResult.status === 'fulfilled' ? appsResult.value : []);
       setComplaints(complaintsResult.status === 'fulfilled' ? complaintsResult.value : []);
+      setAttendanceRecords(
+        attResult.status === 'fulfilled' && Array.isArray(attResult.value)
+          ? (attResult.value as Array<{ status?: string }>)
+          : []
+      );
       setLoading(false);
     };
 
@@ -139,7 +146,7 @@ const DashboardPage: React.FC = () => {
     {
       label: "To'lovlar",
       icon: CreditCard,
-      path: "/dashboard",
+      path: "/profile",
       color: "text-brand-600",
       bg: "bg-brand-50 dark:bg-brand-900/20",
     },
@@ -191,9 +198,15 @@ const DashboardPage: React.FC = () => {
   if (isPlacedStudent(studentDashboard) && studentDashboard) {
     const userImage = studentDashboard.picture ? mediaUrl(studentDashboard.picture) : null;
 
-    const totalPaid = studentDashboard.recent_payments?.reduce((sum, p) => sum + p.amount, 0) || 0;
+    const totalPaid =
+      studentDashboard.recent_payments
+        ?.filter((p) => !p.status || p.status === 'APPROVED')
+        .reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
     const annualPrice = studentDashboard.dormitory_info?.year_price || 1;
     const paymentPercentage = Math.min(Math.round((totalPaid / annualPrice) * 100), 100);
+    const presentCount = attendanceRecords.filter((r) => r.status === 'in').length;
+    const attendanceText =
+      attendanceRecords.length > 0 ? `${presentCount}/${attendanceRecords.length}` : '—';
 
     return (
       <div className="min-h-screen bg-surface-50 dark:bg-surface-950 pb-12">
@@ -235,7 +248,7 @@ const DashboardPage: React.FC = () => {
                     color: "text-brand-600",
                     bg: "bg-brand-50 dark:bg-brand-900/20",
                   },
-                  { label: "Davomat", value: "—", icon: CalendarCheck, color: "text-success-600", bg: "bg-success-50 dark:bg-success-900/20" },
+                  { label: "Davomat", value: attendanceText, icon: CalendarCheck, color: "text-success-600", bg: "bg-success-50 dark:bg-success-900/20" },
                 ].map((item, i) => (
                   <motion.div
                     key={i}
@@ -576,7 +589,7 @@ const DashboardPage: React.FC = () => {
                 <div className="relative bg-white/5 backdrop-blur-sm p-6 md:p-8 rounded-[1.4rem] border border-white/10 flex flex-col md:flex-row items-center gap-8 text-white">
                   <div className="w-24 h-24 rounded-2xl overflow-hidden border-4 border-white/20 bg-white/10 flex-shrink-0 flex items-center justify-center">
                     {approvedApplication.user_image ? (
-                      <img loading="lazy" src={approvedApplication.user_image} alt="User" className="w-full h-full object-cover" />
+                      <img loading="lazy" src={mediaUrl(approvedApplication.user_image)} alt="User" className="w-full h-full object-cover" />
                     ) : (
                       <CheckCircle className="w-12 h-12 text-white" />
                     )}
@@ -636,10 +649,10 @@ const DashboardPage: React.FC = () => {
                         </div>
                         <div className="min-w-0">
                           <h4 className="font-semibold text-sm text-surface-900 dark:text-white truncate leading-tight mb-0.5 group-hover:text-brand-600 transition-colors duration-150">
-                            {app.dormitory_name || app.dormitory?.name}
+                            {app.dormitory_name || (typeof app.dormitory === 'object' ? app.dormitory?.name : '')}
                           </h4>
                           <p className="text-xs font-medium text-surface-500 dark:text-surface-400 truncate">
-                            {app.university || app.dormitory?.university?.name}
+                            {app.university || (typeof app.dormitory === 'object' ? app.dormitory?.university?.name : '')}
                           </p>
                         </div>
                       </div>

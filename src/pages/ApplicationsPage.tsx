@@ -48,7 +48,7 @@ const ApplicationsPage: React.FC = () => {
         const applicationsData = await authAPI.getApplications();
         setApplications(applicationsData);
         setFilteredApplications(applicationsData);
-      } catch (error) {
+      } catch {
         setApplications([]);
         setFilteredApplications([]);
       } finally {
@@ -72,13 +72,17 @@ const ApplicationsPage: React.FC = () => {
 
     // Search filter
     if (searchTerm) {
-      filtered = filtered.filter(app => 
-        app.dormitory?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        app.dormitory?.university?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        app.university?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        app.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        app.city?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+      filtered = filtered.filter(app => {
+        const dormName = typeof app.dormitory === 'object' ? app.dormitory?.name : app.dormitory_name;
+        const univName = typeof app.dormitory === 'object' ? app.dormitory?.university?.name : app.university;
+        return (
+          dormName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          univName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          app.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          app.province_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          app.district_name?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+      });
     }
 
     setFilteredApplications(filtered);
@@ -269,18 +273,21 @@ const ApplicationsPage: React.FC = () => {
                       <div className="flex items-center gap-3 mb-2">
                         <Home className="w-5 h-5 text-brand-600" />
                         <h3 className="text-lg font-semibold text-surface-900 dark:text-white group-hover:text-brand-600 transition-colors duration-150">
-                          {application.dormitory?.name || 'Yotoqxona nomi'}
+                          {(typeof application.dormitory === 'object' ? application.dormitory?.name : application.dormitory_name) || 'Yotoqxona'}
                         </h3>
                       </div>
                       <p className="text-surface-600 dark:text-surface-400 ml-8 mb-3">
-                        {application.dormitory?.university?.name || application.university || 'Universitet'}
+                        {(typeof application.dormitory === 'object' ? application.dormitory?.university?.name : undefined) || application.university || `${application.faculty || ''} ${application.course || ''}`.trim() || 'Yotoqxona arizasi'}
                       </p>
                       
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 ml-8">
                         <div className="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-400 min-w-0">
                           <MapPin className="w-4 h-4 shrink-0 text-danger-500" />
                           <span className="truncate">
-                            {application.dormitory?.address || application.city || "Joylashuv ko'rsatilmagan"}
+                            {(typeof application.dormitory === 'object' ? application.dormitory?.address : undefined) ||
+                              [application.province_name, application.district_name].filter(Boolean).join(', ') ||
+                              application.city ||
+                              "Joylashuv ko'rsatilmagan"}
                           </span>
                         </div>
                         {application.created_at && (

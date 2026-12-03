@@ -10,7 +10,7 @@ import EmptyState from '../components/EmptyState';
 import { useAuth } from '../contexts/AuthContext';
 import { formatPhoneInput, formatPhoneNumber, formatDate, formatPrice } from '../utils/format';
 import { useTheme } from '../contexts/ThemeContext';
-import { authAPI, UserProfile, FullProfile } from '../services/api';
+import { authAPI, mediaUrl, UserProfile, FullProfile } from '../services/api';
 import { Application } from '../types';
 import { statusTone, statusLabel } from '../utils/applicationStatus';
 
@@ -130,23 +130,39 @@ const ProfilePage: React.FC = () => {
     setFieldErrors({});
     
     if (!editedProfile) {
+      setSaving(false);
       return;
     }
     try {
-      // API faqat JSON qabul qiladi, FormData emas
-      const updateData: Partial<UserProfile> & { username?: string } = {
-        username: editedProfile.username,
-        email: editedProfile.email,
-        first_name: editedProfile.first_name || '',
-        last_name: editedProfile.last_name || '',
-        bio: editedProfile.bio || '',
-        phone: editedProfile.phone || '',
-        birth_date: editedProfile.birth_date || '',
-        address: editedProfile.address || '',
-        telegram: editedProfile.telegram || '',
-      };
-
-      const data = await authAPI.updateProfile(updateData);
+      const normalizedPhone = (editedProfile.phone || '').replace(/\s+/g, '');
+      let data: UserProfile;
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append('image', imageFile);
+        if (editedProfile.email) formData.append('email', editedProfile.email);
+        formData.append('first_name', editedProfile.first_name || '');
+        formData.append('last_name', editedProfile.last_name || '');
+        formData.append('bio', editedProfile.bio || '');
+        formData.append('phone', normalizedPhone);
+        formData.append('user_phone', normalizedPhone);
+        if (editedProfile.birth_date) formData.append('birth_date', editedProfile.birth_date);
+        formData.append('address', editedProfile.address || '');
+        formData.append('telegram', editedProfile.telegram || '');
+        data = await authAPI.updateProfile(formData);
+      } else {
+        const updateData: Partial<UserProfile> & { user_phone?: string } = {
+          email: editedProfile.email || '',
+          first_name: editedProfile.first_name || '',
+          last_name: editedProfile.last_name || '',
+          bio: editedProfile.bio || '',
+          phone: normalizedPhone,
+          user_phone: normalizedPhone,
+          ...(editedProfile.birth_date ? { birth_date: editedProfile.birth_date } : {}),
+          address: editedProfile.address || '',
+          telegram: editedProfile.telegram || '',
+        };
+        data = await authAPI.updateProfile(updateData);
+      }
 
       setProfile(data);
       setEditedProfile(data);
@@ -723,10 +739,12 @@ const ProfilePage: React.FC = () => {
                           <div className="flex items-start justify-between mb-4">
                             <div className="flex-1">
                               <h3 className={`text-lg font-semibold mb-2 ${theme === 'dark' ? 'text-white' : 'text-surface-900'}`}>
-                                {application.dormitory?.name}
+                                {(typeof application.dormitory === 'object' ? application.dormitory?.name : application.dormitory_name) || 'Yotoqxona'}
                               </h3>
                               <p className={`text-sm mb-2 ${theme === 'dark' ? 'text-surface-300' : 'text-surface-600'}`}>
-                                {application.dormitory?.university?.name || 'Universitet nomi mavjud emas'} - {application.dormitory?.address || 'Manzil mavjud emas'}
+                                {(typeof application.dormitory === 'object'
+                                  ? `${application.dormitory?.university?.name || 'Universitet'} - ${application.dormitory?.address || ''}`
+                                  : [application.province_name, application.district_name].filter(Boolean).join(', ')) || 'Manzil mavjud emas'}
                               </p>
                               <div className="flex items-center gap-2 mb-2">
                                 {getStatusIcon(application.status)}
@@ -737,7 +755,7 @@ const ProfilePage: React.FC = () => {
                             </div>
                             <div className="text-right">
                               <p className={`text-lg font-bold ${theme === 'dark' ? 'text-white' : 'text-surface-900'}`}>
-                                {formatPrice(application.dormitory?.month_price || 0)}
+                                {formatPrice((typeof application.dormitory === 'object' ? application.dormitory?.month_price : 0) || 0)}
                               </p>
                               <p className={`text-sm ${theme === 'dark' ? 'text-surface-300' : 'text-surface-600'}`}>oyiga</p>
                             </div>
@@ -749,13 +767,13 @@ const ProfilePage: React.FC = () => {
                                 <strong>F.I.O:</strong> {application.name} {application.middle_name || ''} {application.last_name}
                               </p>
                               <p className={`text-sm ${theme === 'dark' ? 'text-surface-300' : 'text-surface-600'}`}>
-                                <strong>Telefon:</strong> {formatPhoneNumber('+' + String(application.phone))}
+                                <strong>Telefon:</strong> {formatPhoneNumber(String(application.phone || '').startsWith('+') ? String(application.phone) : '+' + String(application.phone || ''))}
                               </p>
                               <p className={`text-sm ${theme === 'dark' ? 'text-surface-300' : 'text-surface-600'}`}>
-                                <strong>Viloyat:</strong> {(typeof application.province === 'object' ? application.province?.name : application.province) || 'Noma\'lum'}
+                                <strong>Viloyat:</strong> {application.province_name || (typeof application.province === 'object' ? application.province?.name : '') || 'Noma\'lum'}
                               </p>
                               <p className={`text-sm ${theme === 'dark' ? 'text-surface-300' : 'text-surface-600'}`}>
-                                <strong>Tuman:</strong> {(typeof application.district === 'object' ? application.district?.name : application.district) || 'Noma\'lum'}
+                                <strong>Tuman:</strong> {application.district_name || (typeof application.district === 'object' ? application.district?.name : '') || 'Noma\'lum'}
                               </p>
                             </div>
                             <div>
@@ -814,7 +832,7 @@ const ProfilePage: React.FC = () => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                               {application.document && (
                                 <a
-                                  href={application.document}
+                                  href={mediaUrl(application.document)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`flex items-center gap-2 p-3 rounded-xl border transition-colors duration-200 ${
@@ -830,7 +848,7 @@ const ProfilePage: React.FC = () => {
                               
                               {application.passport_image_first && (
                                 <a
-                                  href={application.passport_image_first}
+                                  href={mediaUrl(application.passport_image_first)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`flex items-center gap-2 p-3 rounded-xl border transition-colors duration-200 ${
@@ -846,7 +864,7 @@ const ProfilePage: React.FC = () => {
                               
                               {application.passport_image_second && (
                                 <a
-                                  href={application.passport_image_second}
+                                  href={mediaUrl(application.passport_image_second)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`flex items-center gap-2 p-3 rounded-xl border transition-colors duration-200 ${
@@ -862,7 +880,7 @@ const ProfilePage: React.FC = () => {
                               
                               {application.user_image && (
                                 <a
-                                  href={application.user_image}
+                                  href={mediaUrl(application.user_image)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`flex items-center gap-2 p-3 rounded-xl border transition-colors duration-200 ${

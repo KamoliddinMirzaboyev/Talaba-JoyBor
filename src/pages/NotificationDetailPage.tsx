@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Clock, Check, CheckCircle, Calendar, MessageCircle, Info, X } from 'lucide-react';
 import { Notification } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,11 +8,13 @@ import { useNotifications } from '../contexts/NotificationContext';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
-import { authAPI } from '../services/api';
+import { authAPI, mediaUrl } from '../services/api';
 import { formatTime } from "../utils/format";
 
 const NotificationDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const typeParam = searchParams.get('type');
   const { user } = useAuth();
   const { refreshUnreadCount } = useNotifications();
   const navigate = useNavigate();
@@ -57,27 +59,34 @@ const NotificationDetailPage: React.FC = () => {
         const foundNotification = apiNotifications.find((item: unknown) => {
           const typedItem = item as Record<string, unknown>;
           const isNew = typedItem.notification !== undefined;
-          return isNew ? (typedItem.notification as { id: number }).id === parseInt(id) : (typedItem as { id: number }).id === parseInt(id);
+          const itemId = isNew ? (typedItem.notification as { id: number }).id : (typedItem as { id: number }).id;
+          if (itemId !== parseInt(id)) return false;
+          if (typeParam && typedItem.type) return typedItem.type === typeParam;
+          return true;
         }) as (NewNotificationFormat | LegacyNotificationFormat) | undefined;
 
         if (foundNotification) {
           const isNew = 'notification' in foundNotification;
           
           const legacyType = (foundNotification as LegacyNotificationFormat).type;
-          const validType: 'application' | 'message' | 'system' | 'reminder' = 
-            (legacyType === 'application' || legacyType === 'message' || legacyType === 'system' || legacyType === 'reminder') 
-              ? legacyType 
-              : 'system';
+          const validType: Notification['type'] =
+            (legacyType === 'user' || legacyType === 'application' || legacyType === 'message' || legacyType === 'system' || legacyType === 'reminder')
+              ? legacyType
+              : 'user';
           
+          const rawImg = isNew
+            ? (foundNotification as NewNotificationFormat).notification.image_url || (foundNotification as NewNotificationFormat).notification.image
+            : (foundNotification as unknown as { image?: string }).image;
+
           const convertedNotification: Notification = isNew ? {
             id: (foundNotification as NewNotificationFormat).notification.id,
             title: 'Bildirishnoma',
             message: (foundNotification as NewNotificationFormat).notification.message,
-            type: 'system',
+            type: 'user',
             timestamp: (foundNotification as NewNotificationFormat).notification.created_at,
             read: foundNotification.is_read,
             actionUrl: undefined,
-            image: (foundNotification as NewNotificationFormat).notification.image_url || (foundNotification as NewNotificationFormat).notification.image,
+            image: rawImg ? mediaUrl(rawImg) : undefined,
           } : {
             id: (foundNotification as LegacyNotificationFormat).id,
             title: (foundNotification as LegacyNotificationFormat).title || 'Bildirishnoma',
@@ -86,18 +95,19 @@ const NotificationDetailPage: React.FC = () => {
             timestamp: (foundNotification as LegacyNotificationFormat).created_at,
             read: (foundNotification as LegacyNotificationFormat).is_read,
             actionUrl: (foundNotification as LegacyNotificationFormat).action_url,
+            image: rawImg ? mediaUrl(rawImg) : undefined,
           };
           
           setNotification(convertedNotification);
           
           // Mark as read if not already read
           if (!convertedNotification.read) {
-            handleMarkAsRead(convertedNotification.id);
+            handleMarkAsRead(convertedNotification.id, convertedNotification.type);
           }
         } else {
           navigate('/notifications');
         }
-      } catch (error) {
+      } catch {
         navigate('/notifications');
       } finally {
         setLoading(false);
@@ -108,12 +118,12 @@ const NotificationDetailPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, user, navigate]);
 
-  const handleMarkAsRead = async (notificationId: number) => {
+  const handleMarkAsRead = async (notificationId: number, type: string = 'user') => {
     try {
-      await authAPI.markNotificationAsRead(notificationId);
+      await authAPI.markNotificationAsRead(notificationId, type);
       setNotification(prev => prev ? { ...prev, read: true } : null);
       refreshUnreadCount();
-    } catch (error) {
+    } catch {
       // Handle error silently
     }
   };

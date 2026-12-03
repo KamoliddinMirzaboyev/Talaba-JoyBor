@@ -71,7 +71,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             last_name: tokens.user.last_name || decoded.last_name || '',
             email: tokens.user.email || decoded.email || '',
             phone: tokens.user.phone || decoded.phone || '',
-            role: tokens.user.role as any,
+            role: tokens.user.role as User['role'],
           } as User);
         } else {
           try {
@@ -134,9 +134,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         const decoded = jwtDecode<JwtPayload>(token);
         if (decoded.exp * 1000 < Date.now()) {
-          sessionStore.clear();
-          setUser(null);
-          setIsAuthenticated(false);
+          const refresh = sessionStore.getRefresh();
+          let refreshed = false;
+          if (refresh) {
+            try {
+              const refreshResp = await fetch(
+                `${(import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8000/api' : 'https://api.joy-bor.uz/api')).replace(/\/+$/, '')}/token/refresh/`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ refresh }),
+                }
+              );
+              if (refreshResp.ok) {
+                const data = (await refreshResp.json()) as { access?: string };
+                if (data.access) {
+                  sessionStore.setAccess(data.access);
+                  const profileData = await authAPI.getProfile();
+                  const freshDecoded = jwtDecode<JwtPayload>(data.access);
+                  setUser({ ...profileData, id: freshDecoded.user_id });
+                  setIsAuthenticated(true);
+                  refreshed = true;
+                }
+              }
+            } catch {
+              refreshed = false;
+            }
+          }
+          if (!refreshed) {
+            sessionStore.clear();
+            setUser(null);
+            setIsAuthenticated(false);
+          }
         } else {
           try {
             const profileData = await authAPI.getProfile();

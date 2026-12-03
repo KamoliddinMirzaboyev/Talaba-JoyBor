@@ -159,7 +159,7 @@ const HomePage: React.FC<HomePageProps> = ({ onListingSelect }) => {
         try {
           const stats = await authAPI.getStatistics();
           setStatistics(stats);
-        } catch (error) {
+        } catch {
           // Fallback statistika
           setStatistics({
             dormitories_count: 2,
@@ -170,7 +170,7 @@ const HomePage: React.FC<HomePageProps> = ({ onListingSelect }) => {
           });
         }
         
-      } catch (error) {
+      } catch {
         setFeaturedListings([]);
       } finally {
         setLoading(false);

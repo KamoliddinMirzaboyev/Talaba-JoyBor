@@ -42,7 +42,7 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
       try {
         const data = await authAPI.getProvinces();
         setProvinces(data);
-      } catch (error) {
+      } catch {
         // Fallback shaharlar ro'yxati
         setProvinces([
           { id: 1, name: 'Toshkent' },
@@ -105,10 +105,10 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
           capacity: Number(apartment.total_rooms || 1),
           available_capacity: Number(apartment.available_rooms || 0),
           available: Boolean(Number(apartment.available_rooms || 0) > 0 && apartment.is_active),
-          rating: 4.2, // Default rating
-          reviews: Math.floor(Math.random() * 20) + 5, // Random reviews 5-25
+          rating: 0,
+          reviews: 0,
           features: {
-            furnished: true, // Default
+            furnished: true,
             wifi: (apartment.amenities as { name?: string }[] | undefined)?.some((a) => 
               a.name?.toLowerCase().includes('wifi') || 
               a.name?.toLowerCase().includes('internet')
@@ -120,16 +120,12 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
             security: (apartment.amenities as { name?: string }[] | undefined)?.some((a) => 
               a.name?.toLowerCase().includes('security') || 
               a.name?.toLowerCase().includes('xavfsizlik')
-            ) || true // Default security
+            ) || false
           },
-          rules: [
-            'Chekish taqiqlanadi',
-            'Begonalar kirishi taqiqlanadi',
-            'Kechqurun 22:00 dan keyin shovqin qilish taqiqlanadi'
-          ],
+          rules: [],
           coordinates: {
-            lat: 40.3833, // Farg'ona coordinates
-            lng: 71.7833
+            lat: 0,
+            lng: 0
           },
           // Qo'shimcha apartment ma'lumotlari
           rooms: Number(apartment.total_rooms || 1),
@@ -139,7 +135,7 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
           owner: String(apartment.user?.username || 'Egasi ko\'rsatilmagan'),
           phone_number: String(apartment.phone_number || apartment.user_phone_number || ''),
           user_phone_number: String(apartment.user_phone_number || ''),
-          province: Number(apartment.province || 3), // Farg'ona province ID
+          province: Number(apartment.province || 0),
           created_at: String(apartment.created_at || new Date().toISOString()),
           is_active: apartment.is_active !== false,
           // Landlord ma'lumotlari
@@ -148,13 +144,13 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
             phone: String((apartment.phone_number as string | undefined) || (apartment.user_phone_number as string | undefined) || ''),
             email: String((apartment.user as { email?: string } | undefined)?.email || ''),
             verified: true,
-            rating: 4.5
+            rating: 0
           }
         }));
 
         setApartments(convertedListings);
         setFilteredApartments(convertedListings);
-      } catch (error) {
+      } catch {
         setApartments([]);
         setFilteredApartments([]);
       } finally {
@@ -421,18 +417,6 @@ const RentalsPage: React.FC<RentalsPageProps> = ({ onListingSelect }) => {
             ))}
           </div>
         )}
-
-        {/* Load More */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          className="text-center mt-12"
-        >
-          <button className="bg-gradient-to-r from-brand-600 to-success-600 text-white px-8 py-3 rounded-xl font-semibold hover:shadow-lg transition-all duration-150">
-            Ko'proq Ko'rish
-          </button>
-        </motion.div>
       </div>
     </div>
   );

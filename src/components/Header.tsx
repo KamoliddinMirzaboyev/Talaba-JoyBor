@@ -16,7 +16,6 @@ import {
   Phone,
   FileText,
   Handshake,
-  Send,
   Sun,
   Moon,
 } from "lucide-react";

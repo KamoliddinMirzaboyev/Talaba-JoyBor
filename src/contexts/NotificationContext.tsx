@@ -37,7 +37,8 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
         setUnreadCount(data);
         return;
       }
-      const count = data.count ?? data.unread;
+      const payload = data as { unread_count?: number; count?: number; unread?: number };
+      const count = payload.unread_count ?? payload.count ?? payload.unread;
       if (typeof count === 'number') {
         setUnreadCount(count);
         return;

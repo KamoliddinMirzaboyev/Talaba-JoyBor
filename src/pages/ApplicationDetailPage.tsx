@@ -64,7 +64,7 @@ const ApplicationDetailPage: React.FC = () => {
                 } else {
                     setError("Ariza topilmadi");
                 }
-            } catch (error) {
+            } catch {
                 setError("Ariza yuklanishda xatolik yuz berdi");
             } finally {
                 setLoading(false);
@@ -255,14 +255,14 @@ const ApplicationDetailPage: React.FC = () => {
                             <div className="space-y-4">
                                 <div>
                                     <h4 className="text-lg font-semibold text-surface-900 dark:text-white">
-                                        {application.dormitory?.name || 'Yotoqxona nomi'}
+                                        {(typeof application.dormitory === 'object' ? application.dormitory?.name : application.dormitory_name) || 'Yotoqxona'}
                                     </h4>
                                     <p className="text-surface-600 dark:text-surface-400">
-                                        {application.dormitory?.university?.name || application.university || 'Universitet'}
+                                        {(typeof application.dormitory === 'object' ? application.dormitory?.university?.name : undefined) || application.university || 'Universitet'}
                                     </p>
                                 </div>
 
-                                {application.dormitory?.address && (
+                                {typeof application.dormitory === 'object' && application.dormitory?.address && (
                                     <div className="flex items-start gap-2">
                                         <MapPin className="w-4 h-4 text-surface-500 mt-1" />
                                         <p className="text-surface-600 dark:text-surface-400">
@@ -271,7 +271,7 @@ const ApplicationDetailPage: React.FC = () => {
                                     </div>
                                 )}
 
-                                {application.dormitory?.description && (
+                                {typeof application.dormitory === 'object' && application.dormitory?.description && (
                                     <div>
                                         <p className="text-surface-600 dark:text-surface-400">
                                             {application.dormitory.description}
@@ -299,7 +299,7 @@ const ApplicationDetailPage: React.FC = () => {
                                         To'liq ism
                                     </label>
                                     <p className="text-surface-900 dark:text-white font-semibold">
-                                        {application.fio} {application.name}
+                                        {[application.last_name, application.name, application.middle_name].filter(Boolean).join(' ') || application.fio || '—'}
                                     </p>
                                 </div>
 
@@ -310,7 +310,7 @@ const ApplicationDetailPage: React.FC = () => {
                                     <div className="flex items-center gap-2">
                                         <Phone className="w-4 h-4 text-surface-500" />
                                         <p className="text-surface-900 dark:text-white font-semibold">
-                                            {formatPhoneNumber('+' + String(application.phone))}
+                                            {formatPhoneNumber(String(application.phone || '').startsWith('+') ? String(application.phone) : '+' + String(application.phone || ''))}
                                         </p>
                                     </div>
                                 </div>
@@ -322,7 +322,9 @@ const ApplicationDetailPage: React.FC = () => {
                                     <div className="flex items-center gap-2">
                                         <MapPin className="w-4 h-4 text-surface-500" />
                                         <p className="text-surface-900 dark:text-white font-semibold">
-                                            {application.city}, {application.village}
+                                            {[application.province_name, application.district_name].filter(Boolean).join(', ') ||
+                                              [application.city, application.village].filter(Boolean).join(', ') ||
+                                              '—'}
                                         </p>
                                     </div>
                                 </div>
@@ -498,7 +500,10 @@ const ApplicationDetailPage: React.FC = () => {
                                 <motion.button
                                     whileHover={{ scale: 1.02 }}
                                     whileTap={{ scale: 0.98 }}
-                                    onClick={() => navigate(`/listing/${application.dormitory?.id || ''}`)}
+                                    onClick={() => {
+                                      const dormId = typeof application.dormitory === 'object' ? application.dormitory?.id : application.dormitory;
+                                      navigate(dormId ? `/listing/dorm-${dormId}` : '/dormitories');
+                                    }}
                                     className="w-full flex items-center gap-3 p-3 border-2 border-brand-600 text-brand-600 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all duration-150"
                                 >
                                     <Eye className="w-5 h-5" />
