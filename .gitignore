@@ -27,3 +27,14 @@ dist-ssr
 
 # TS incremental build cache
 *.tsbuildinfo
+
+# Android / Capacitor build artifacts & signing secrets
+*.jks
+*.keystore
+keystore.properties
+*.aab
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/.idea/

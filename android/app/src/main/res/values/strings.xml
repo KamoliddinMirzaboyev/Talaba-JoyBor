@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">JoyBor</string>
+    <string name="title_activity_main">JoyBor</string>
+    <string name="package_name">uz.joybor.talaba</string>
+    <string name="custom_url_scheme">uz.joybor.talaba</string>
+</resources>
